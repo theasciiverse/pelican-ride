@@ -39,7 +39,11 @@ Changed for the terminal:
   only when a hash returns exactly 1.0).
 - It runs on the alternate screen at up to 30 frames a second, redraws
   only cells that change, follows a resize, and puts the terminal back on
-  SIGTERM, SIGHUP, Ctrl+C or a panic.
+  SIGTERM, SIGHUP, Ctrl+C or a panic. When its terminal is closed under
+  it, crossterm's input poll can spin without returning; a signal thread
+  then ends the process after 300 ms, so it never lingers as an orphan
+  using a whole core (seen 2026-12-07: copies left by closed tmux panes
+  ran for hours and ignored SIGTERM).
 - `--bench [WxH]` renders 300 frames off screen and prints the speed;
   `RUST_LOG=debug pelican-ride 2>pelican-ride.log` writes a session log
   (every input event, actions, a state snapshot twice a second).

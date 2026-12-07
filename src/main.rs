@@ -2475,9 +2475,32 @@ fn main() -> io::Result<()> {
     env_logger::init();
 
     let stop = Arc::new(AtomicBool::new(false));
+    // A signal asks the loop to stop. If the terminal is gone (SIGHUP when
+    // its window closes) crossterm's input poll can spin without returning,
+    // so the loop never sees the flag: after a moment this thread restores
+    // what it can and ends the process itself, so no orphan keeps a core busy.
     #[cfg(unix)]
-    for sig in [signal_hook::consts::SIGTERM, signal_hook::consts::SIGHUP, signal_hook::consts::SIGINT] {
-        signal_hook::flag::register(sig, Arc::clone(&stop))?;
+    {
+        use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+        let mut signals = signal_hook::iterator::Signals::new([SIGTERM, SIGHUP, SIGINT])?;
+        let stop = Arc::clone(&stop);
+        std::thread::spawn(move || {
+            if let Some(sig) = signals.forever().next() {
+                stop.store(true, Ordering::Relaxed);
+                std::thread::sleep(Duration::from_millis(300));
+                log::info!("signal {sig}, the loop did not stop: exiting");
+                let mut out = io::stdout();
+                let _ = crossterm::execute!(
+                    out,
+                    event::DisableMouseCapture,
+                    crossterm::style::ResetColor,
+                    cursor::Show,
+                    terminal::LeaveAlternateScreen
+                );
+                let _ = terminal::disable_raw_mode();
+                std::process::exit(0);
+            }
+        });
     }
 
     let truecolor = std::env::var("COLORTERM").map(|v| v.contains("truecolor") || v.contains("24bit")).unwrap_or(false)
