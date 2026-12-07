@@ -1,0 +1,25 @@
+[package]
+name = "pelican-ride"
+version = "2026.11.20"
+edition = "2021"
+description = "A pelican rides a bicycle down a winding sunset road, raymarched in ASCII in the terminal"
+license = "MIT"
+
+[[bin]]
+name = "pelican-ride"
+path = "src/main.rs"
+
+[dependencies]
+crossterm = "0.29"
+fastrand = "2"
+log = "0.4"
+env_logger = "0.11"
+
+[target.'cfg(unix)'.dependencies]
+signal-hook = "0.3"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
